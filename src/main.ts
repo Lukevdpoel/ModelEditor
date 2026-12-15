@@ -7,7 +7,6 @@ import { TimeBar } from './ui/timeBar';
 import { Legend } from './ui/legend';
 import { AnnotationLayer } from './ui/annotationLayer';
 import { h } from './ui/dom';
-import { handheld } from './device';
 import { T, fmt } from './ui/text';
 
 // Starts the viewer: the browser's own saved copy of the project file if there is one, else the file
@@ -17,8 +16,6 @@ const view = document.getElementById('view')!;
 const overlay = document.getElementById('overlay')!;
 
 const app = new App(view);
-
-if (handheld) document.body.append(h('div', { id: 'turn-phone' }, h('p', {}, T.turnPhone)));
 
 const layout = () => {
   document.documentElement.style.setProperty('--timebar', `${timeBar.height}px`);

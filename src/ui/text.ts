@@ -52,7 +52,6 @@ export const T = {
   sideRight: 'Rechterkant',
   sideTop: 'Van boven',
   sideNone: 'Gewoon beeld',
-  turnPhone: 'Houd de telefoon dwars om het model te bekijken.',
   filterTab: 'Filter',
   materialHeader: 'Materiaal',
   fallbackMaterial: 'Materiaal',

@@ -39,27 +39,6 @@ html, body {
   pointer-events: none;
 }
 
-/* The phone app runs sideways only. A browser cannot lock that, so a phone held upright is asked to turn.
-   The element exists only on a phone (main.ts). */
-#turn-phone { display: none; }
-@media (orientation: portrait) {
-  #turn-phone {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 32px;
-    background: #15171a;
-    color: #fff;
-    font-size: 22px;
-    font-weight: 600;
-    line-height: 1.4;
-    text-align: center;
-  }
-}
-
 #overlay > * { pointer-events: auto; }
 
 button {
@@ -536,4 +515,14 @@ h4 { font-size: 0.95rem; margin: calc(var(--px) * 14) 0 calc(var(--px) * 6); col
   .tb-advanced { min-height: 0; }
   .tb-hit { padding: calc(var(--px) * 10) 0; }
   .tb-years { height: calc(var(--px) * 36); }
+}
+
+/* Narrow windows, a phone held upright above all. The round switches on the right stand in a column so
+   they never run into the menu buttons, and the period's name gets the time bar's whole width, with
+   "Geavanceerde tijdlijn" on its own line below it. */
+@media (max-width: 600px) {
+  .switch-row { flex-direction: column; }
+  .timebar { padding-left: calc(var(--px) * 24); padding-right: calc(var(--px) * 24); }
+  .tb-head { flex-direction: column; align-items: flex-start; gap: calc(var(--px) * 6); }
+  .tb-text { width: 100%; }
 }

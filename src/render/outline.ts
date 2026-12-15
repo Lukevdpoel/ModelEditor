@@ -1,4 +1,5 @@
 import {
+  Box3,
   CustomBlending,
   DoubleSide,
   MaxEquation,
@@ -6,6 +7,8 @@ import {
   OneFactor,
   ShaderMaterial,
   Vector2,
+  Vector3,
+  Vector4,
   WebGLRenderTarget,
   type Mesh,
   type WebGLRenderer,
@@ -26,7 +29,8 @@ import { commonGlsl, globals } from './globals';
 //   4. down the column to a true distance, and the band within the outline width painted over the view,
 //      full strength where the part is seen and fainter where something stands in front of it.
 // Distances are whole pixels up to the radius plus one, so plain 8 bit targets hold them exactly and
-// no float extension is needed.
+// no float extension is needed. Every step is held to the rectangle the selection covers on screen (plus
+// the radius), so a small selected part costs little even on a large screen.
 
 export const OUTLINE_LAYER = 29;
 const MAX_RADIUS = 48;
@@ -61,6 +65,9 @@ export class SelectionOutline {
   private readonly spreadQuad: FullScreenQuad;
   private readonly compositeQuad: FullScreenQuad;
   private readonly size = new Vector2();
+  private readonly savedScissor = new Vector4();
+  private readonly box = new Box3();
+  private readonly corner = new Vector3();
   private meshes: Mesh[] = [];
 
   constructor(private readonly settings: OutlineSettings) {
@@ -130,8 +137,7 @@ export class SelectionOutline {
             int radius = clamp(int(ceil(uRadius)), 1, ${MAX_RADIUS});
             int width = int(uSize.x);
             vec2 nearest = vec2(float(radius + 1));
-            for (int dx = -${MAX_RADIUS}; dx <= ${MAX_RADIUS}; dx++) {
-              if (dx < -radius || dx > radius) continue;
+            for (int dx = -radius; dx <= radius; dx++) {
               int x = pixel.x + dx;
               if (x < 0 || x >= width) continue;
               vec2 mask = texelFetch(uSource, ivec2(x, pixel.y), 0).rg;
@@ -161,8 +167,7 @@ export class SelectionOutline {
             int radius = clamp(int(ceil(uRadius)), 1, ${MAX_RADIUS});
             int height = int(uSize.y);
             vec2 nearest = vec2(float((radius + 1) * (radius + 1)));
-            for (int dy = -${MAX_RADIUS}; dy <= ${MAX_RADIUS}; dy++) {
-              if (dy < -radius || dy > radius) continue;
+            for (int dy = -radius; dy <= radius; dy++) {
               int y = pixel.y + dy;
               if (y < 0 || y >= height) continue;
               vec2 across = texelFetch(uSource, ivec2(pixel.x, y), 0).rg * 255.0;
@@ -205,6 +210,21 @@ export class SelectionOutline {
     }
     const radius = Math.min(MAX_RADIUS, Math.max(1, (this.settings.width * height) / 1080));
 
+    // Everything below happens only around the selected meshes on screen. Each step reads its source up
+    // to a radius further out than it writes, so each source covers that much more than its reader.
+    const area = this.screenArea(camera, width, height);
+    if (area === 'none') return;
+    const reach = Math.ceil(radius) + 2;
+    const composite = this.grow(area, reach, width, height);
+    const spread = this.grow(area, reach * 2, width, height);
+    const mask = this.grow(area, reach * 3, width, height);
+    this.mask.scissor.copy(mask);
+    this.mask.scissorTest = true;
+    this.spread.scissor.copy(spread);
+    this.spread.scissorTest = true;
+    const scissorTest = renderer.getScissorTest();
+    renderer.getScissor(this.savedScissor);
+
     const autoClear = renderer.autoClear;
     const shadows = renderer.shadowMap.autoUpdate;
     const clearAlpha = renderer.getClearAlpha();
@@ -246,11 +266,55 @@ export class SelectionOutline {
 
     spreadUniforms.uSource.value = this.spread.texture;
     renderer.setRenderTarget(null);
+    const ratio = renderer.getPixelRatio();
+    renderer.setScissor(composite.x / ratio, composite.y / ratio, composite.z / ratio, composite.w / ratio);
+    renderer.setScissorTest(true);
     this.compositeQuad.render(renderer);
+    renderer.setScissor(this.savedScissor);
+    renderer.setScissorTest(scissorTest);
 
     scene.background = background;
     renderer.setClearAlpha(clearAlpha);
     renderer.shadowMap.autoUpdate = shadows;
     renderer.autoClear = autoClear;
+  }
+
+  // The rectangle in drawing buffer pixels (x, y from the bottom left, width, height) that the visible
+  // selected meshes cover, from the corners of their bounds; the whole buffer when a corner lies behind
+  // the camera, and 'none' when they are all off screen.
+  private screenArea(camera: PerspectiveCamera | OrthographicCamera, width: number, height: number): Vector4 | 'none' {
+    const whole = new Vector4(0, 0, width, height);
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const mesh of this.meshes) {
+      if (!mesh.visible) continue;
+      const geometry = mesh.geometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      const box = this.box.copy(geometry.boundingBox!).applyMatrix4(mesh.matrixWorld);
+      for (let i = 0; i < 8; i++) {
+        const p = this.corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+        p.applyMatrix4(camera.matrixWorldInverse);
+        if ((camera as PerspectiveCamera).isPerspectiveCamera && p.z > -camera.near) return whole;
+        p.applyMatrix4(camera.projectionMatrix);
+        const x = ((p.x + 1) / 2) * width;
+        const y = ((p.y + 1) / 2) * height;
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+    }
+    if (maxX < 0 || maxY < 0 || minX > width || minY > height || minX > maxX) return 'none';
+    return new Vector4(minX, minY, maxX - minX, maxY - minY);
+  }
+
+  private grow(area: Vector4, by: number, width: number, height: number): Vector4 {
+    const x0 = Math.max(0, Math.floor(area.x - by));
+    const y0 = Math.max(0, Math.floor(area.y - by));
+    const x1 = Math.min(width, Math.ceil(area.x + area.z + by));
+    const y1 = Math.min(height, Math.ceil(area.y + area.w + by));
+    return new Vector4(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
   }
 }

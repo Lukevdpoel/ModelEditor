@@ -4,6 +4,7 @@ import type { Display } from '../render/display';
 import type { Sections } from '../render/sections';
 import type { Viewer } from '../render/viewer';
 import type { Lois } from '../lois/lois';
+import { ensureHitTest } from '../geometry/raycastIndex';
 import { hasContent, type Annotation, type AnnotationPage } from './annotationData';
 
 // Which annotations there are, which one is open and on which page, and where their dots sit on the
@@ -172,6 +173,7 @@ export class Annotations {
     if (!force && now - this.lastOcclusion < OCCLUSION_INTERVAL) return false;
     this.lastOcclusion = now;
     const meshes = this.obstacles();
+    ensureHitTest(meshes);
     for (const annotation of this.sorted) {
       this.hidden.set(annotation, annotation.hideWhenBehindModel && this.obscured(annotation, meshes));
     }

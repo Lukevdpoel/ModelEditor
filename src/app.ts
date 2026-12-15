@@ -17,6 +17,7 @@ import { writeAnnotations } from './annotations/annotationData';
 import { writeExcavations, writeTimeline, type Period } from './project/projectData';
 import { writeGlb } from './project/glb';
 import type { StoredFile } from './project/store';
+import { ensureHitTest, prepareHitTests } from './geometry/raycastIndex';
 
 // Wires the pieces together, the counterpart of ModelViewerApp. Holds the open building, the selection,
 // and whether there is unsaved work. Interface modules listen for changes and update themselves.
@@ -171,6 +172,7 @@ export class App {
     this.sections.clearAll();
     void this.sections.prepare(building, bounds);
     void this.display.prepareDrawings(this.timeline.movingParts);
+    prepareHitTests(building.parts.flatMap((part) => part.meshes.map((pm) => pm.mesh)));
     this.applyTints();
     this.viewer.resetView(this.frontDirection());
     this.notify('model');
@@ -328,6 +330,7 @@ export class App {
       if (!this.display.isPickable(part) || !part.object.visible) continue;
       for (const pm of part.meshes) meshes.push(pm.mesh);
     }
+    ensureHitTest(meshes);
     const hits = this.raycaster.intersectObjects(meshes, false);
     for (const hit of hits) {
       if (this.sections.isClipped(hit.point)) continue;

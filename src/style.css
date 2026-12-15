@@ -39,9 +39,10 @@ html, body {
   pointer-events: none;
 }
 
-/* The phone app runs sideways only. A browser cannot lock that, so a phone held upright is asked to turn. */
+/* The phone app runs sideways only. A browser cannot lock that, so a phone held upright is asked to turn.
+   The element exists only on a phone (main.ts). */
 #turn-phone { display: none; }
-@media (orientation: portrait) and (max-width: 600px) and (pointer: coarse) {
+@media (orientation: portrait) {
   #turn-phone {
     position: fixed;
     inset: 0;

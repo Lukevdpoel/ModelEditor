@@ -205,7 +205,10 @@ export class App {
     this.notify('state');
   }
 
-  select(part: Part | null) {
+  // With frame, the view also glides to centre the part, as a click on it does in the Unity app, also when
+  // it was selected already.
+  select(part: Part | null, frame = false) {
+    if (frame && part) this.viewer.frame(part.bounds);
     if (this.selected === part) return;
     this.selected = part;
     if (this.onlySelected) {
@@ -307,7 +310,7 @@ export class App {
       if (this.pickHandler) {
         if (found) this.pickHandler(found.part, found.hit);
       } else {
-        this.select(found?.part ?? null);
+        this.select(found?.part ?? null, true);
       }
     });
   }

@@ -39,6 +39,10 @@ const STRAIGHT_LEAVE_DRAG = 10;
 
 // Fly speed per second as a share of the building's size, Shift's multiplier, and degrees turned per
 // pixel the mouse moves, as OrbitCamera's flySpeed, flyFastMultiplier and flyLookSensitivity.
+// How fast framing a part glides there, as OrbitCamera.responsiveness: the share of the way left that
+// is covered per second, exponentially.
+const GLIDE_RESPONSIVENESS = 14;
+
 const FLY_SPEED = 0.35;
 const FLY_FAST = 3;
 const FLY_LOOK = 0.15;
@@ -90,6 +94,8 @@ export class Viewer {
   private flyFast = false;
   private rightHeld: number | null = null;
   private flying = false;
+  // Where frame() is gliding the view to: the point looked at and the distance, along a fixed direction.
+  private glide: { target: Vector3; distance: number; dir: Vector3 } | null = null;
   readonly controls: OrbitControls;
   private readonly sun = new DirectionalLight(0xfff6e8, 3.4);
   private readonly sky = new HemisphereLight(0xdde6f0, 0x6f685c, 0.85);
@@ -131,6 +137,7 @@ export class Viewer {
 
     this.watchStraightDrag();
     this.watchFly();
+    this.watchGlide();
 
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(FULL_SHADOW_SIZE, FULL_SHADOW_SIZE);
@@ -270,6 +277,7 @@ export class Viewer {
 
   // A three-quarter view from the front, the whole building in the free part of the window.
   resetView(frontDirection: Vector3) {
+    this.glide = null;
     this.leaveStraight(false);
     const centre = this.bounds.getCenter(new Vector3());
     const dir = frontDirection.clone().normalize();
@@ -287,6 +295,7 @@ export class Viewer {
   }
 
   goHome() {
+    this.glide = null;
     if (!this.home) return;
     this.leaveStraight();
     this.perspective.position.copy(this.home.position);
@@ -296,7 +305,10 @@ export class Viewer {
   }
 
   // Frames a box, keeping the direction the camera looks from.
+  // Centres the view on a box and fits it, as OrbitCamera.FrameBounds: the view glides there, keeping the
+  // direction it looks from. Any drag, wheel turn or button that moves the view takes over at once.
   frame(box: Box3) {
+    this.glide = null;
     const centre = box.getCenter(new Vector3());
     if (this.straight) {
       const back = this.orthographic.position.clone().sub(this.controls.target).normalize();
@@ -310,14 +322,40 @@ export class Viewer {
     }
     const dir = this.perspective.position.clone().sub(this.controls.target).normalize();
     const padded = box.clone().expandByScalar(0.25);
-    this.controls.target.copy(centre);
-    this.perspective.position.copy(centre).addScaledVector(dir, this.fitBox(padded, centre, dir));
-    this.controls.update();
+    const distance = MathUtils.clamp(this.fitBox(padded, centre, dir), this.controls.minDistance, this.controls.maxDistance);
+    this.glide = { target: centre, distance, dir };
     this.invalidate();
+  }
+
+  private watchGlide() {
+    this.controls.addEventListener('start', () => (this.glide = null));
+    this.addTicker((dt) => {
+      const glide = this.glide;
+      if (!glide) return false;
+      if (this.straight || this.flying) {
+        this.glide = null;
+        return false;
+      }
+      const target = this.controls.target;
+      const t = 1 - Math.exp(-GLIDE_RESPONSIVENESS * dt);
+      const from = this.perspective.position.distanceTo(target);
+      target.lerp(glide.target, t);
+      let distance = from + (glide.distance - from) * t;
+      const close = this.bounds.getSize(new Vector3()).length() * 1e-4;
+      if (target.distanceTo(glide.target) < close && Math.abs(distance - glide.distance) < close) {
+        target.copy(glide.target);
+        distance = glide.distance;
+        this.glide = null;
+      }
+      this.perspective.position.copy(target).addScaledVector(glide.dir, distance);
+      this.perspective.lookAt(target);
+      return true;
+    });
   }
 
   // Turns around the point looked at, for the Beeld buttons. Degrees.
   turn(yaw: number, pitch: number) {
+    this.glide = null;
     this.leaveStraight();
     const offset = this.camera.position.clone().sub(this.controls.target);
     const s = new Spherical().setFromVector3(offset);
@@ -330,6 +368,7 @@ export class Viewer {
   }
 
   zoom(factor: number) {
+    this.glide = null;
     if (this.straight) {
       this.orthographic.zoom = MathUtils.clamp(this.orthographic.zoom / factor, this.controls.minZoom, this.controls.maxZoom);
       this.orthographic.updateProjectionMatrix();
@@ -377,6 +416,7 @@ export class Viewer {
   // the window. back points from the building toward the camera. shown is what to fit, the parts there
   // at the current time; the whole building when left out. Pressing the side already shown fits again.
   showStraight(side: string, back: Vector3, shown: Box3 = this.bounds) {
+    this.glide = null;
     const dir = back.clone().normalize();
     const was = this.straight;
     if (!was) {

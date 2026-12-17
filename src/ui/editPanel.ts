@@ -22,6 +22,17 @@ import { T, fmt } from './text';
 
 type Tool = 'none' | 'built' | 'removed';
 
+// After the next frame is drawn, or a tenth of a second, since a tab in the background draws none.
+function nextFrame(): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, 100);
+    requestAnimationFrame(() => setTimeout(() => {
+      clearTimeout(timer);
+      resolve();
+    }, 0));
+  });
+}
+
 const BUILT_TINT = new Vector4(0.2, 0.72, 0.32, 0.55);
 const REMOVED_TINT = new Vector4(0.9, 0.28, 0.22, 0.75);
 
@@ -598,6 +609,9 @@ export class EditPanel {
       if (app.unsaved) {
         this.pendingFiles = files;
         this.render();
+        // Below "Model openen" the question can sit under the panel's lower edge, so bring it into view
+        // once the layout has settled.
+        void nextFrame().then(() => this.body.querySelector('.confirm')?.scrollIntoView({ block: 'nearest' }));
       } else {
         void this.openFiles(files);
       }
@@ -609,14 +623,21 @@ export class EditPanel {
       h('button', { class: `big wide${app.building ? '' : ' accent'}`, onclick: () => picker.click() }, T.openModel),
     );
 
+    // The browser keeps one saved project and the opened model takes its place, so saving here first
+    // would be overwritten at once. Downloading is what keeps the unsaved work.
     if (this.pendingFiles) {
       const files = this.pendingFiles;
+      const answer = (keep: boolean) => {
+        this.pendingFiles = null;
+        if (keep) this.download();
+        void this.openFiles(files);
+      };
       page.append(
         h('div', { class: 'confirm' },
           h('p', {}, T.openUnsaved),
           h('div', { class: 'grid2' },
-            h('button', { class: 'big', onclick: async () => { this.pendingFiles = null; await this.save(); await this.openFiles(files); } }, T.yes),
-            h('button', { class: 'big', onclick: () => { this.pendingFiles = null; void this.openFiles(files); } }, T.no),
+            h('button', { class: 'big', onclick: () => answer(true) }, T.yes),
+            h('button', { class: 'big', onclick: () => answer(false) }, T.no),
           ),
         ),
       );
@@ -681,6 +702,8 @@ export class EditPanel {
   private async openFiles(files: File[]) {
     this.status = T.opening;
     this.render();
+    // Reading a large file holds up the page for seconds, so let "Bezig met openen..." show first.
+    await nextFrame();
     try {
       const { readModelFiles } = await import('../files/openModel');
       const stored = await readModelFiles(files);

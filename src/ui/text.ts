@@ -217,7 +217,7 @@ export const T = {
   openModelHint: 'Opent een GLB-, FBX- of OBJ-bestand als gebouw. Kies bij een OBJ het .mtl-bestand en de plaatjes er meteen bij, als die er zijn.',
   openFailed: 'Dit bestand kon niet worden geopend. Kies een GLB-, FBX- of OBJ-bestand.',
   opened: '{0} is geopend.',
-  openUnsaved: 'Er zijn wijzigingen die nog niet zijn opgeslagen. Eerst opslaan?',
+  openUnsaved: 'Er zijn wijzigingen die nog niet zijn opgeslagen. Het nieuwe model komt in de plaats van dit model. Dit model eerst downloaden als GLB?',
   backToShipped: 'Terug naar het meegeleverde model',
   backAsk: 'Het model dat in deze browser is opgeslagen, wordt dan weggehaald. Downloaden als GLB bewaart het eerst. Doorgaan?',
   yes: 'Ja',

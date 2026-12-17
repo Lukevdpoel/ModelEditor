@@ -138,6 +138,8 @@ The built and removed lists, the search and the timeline settings are folds.
 ## Not ported yet
 
 Several buildings side by side: the browser keeps one saved project, so "Model openen" replaces the
-building, and there is no "Welk gebouw" list in Beeld or "Bewaarde modellen" with "Verwijderen".
+building, and there is no "Welk gebouw" list in Beeld or "Bewaarde modellen" with "Verwijderen". With
+unsaved work it first offers to download the open model as a GLB, not to save it, since the opened
+model is saved over it at once.
 
 Left out on purpose: the quit button (a page cannot close its tab) and the mouse wheel speed slider.

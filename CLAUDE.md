@@ -93,8 +93,16 @@ the Unity app the six cuts run along the world axes instead.
 
 ## The edit panel
 
-`ui/editPanel.ts`, behind the pencil switch, with four pages, Tijdlijn, Zekerheid, Uitleg and
-Opgravingen. Undo is shared by all four and keeps the last 100 states.
+`ui/editPanel.ts`, behind the pencil switch, with five pages, Tijdlijn, Zekerheid, Uitleg, Opgravingen
+and Bestand. The page tabs stay at the top and "Ongedaan maken" and "Opslaan" at the foot, with a line
+saying whether everything is saved, so only the page between them scrolls. Undo is shared by every page
+and keeps the last 100 states. What is not always needed sits in folds (`fold` in `ui/dom.ts`, a
+`<details>`), which remember being open or shut while the panel is built anew, so a page fits about one
+screen. Keep it that way when adding to a page: the main action in view, lists, searches and settings
+folded.
+
+Bestand: "Downloaden als GLB" and "als OBJ", "Model openen" and "Terug naar het meegeleverde model".
+Saving is not on this page but in the foot, and is greyed while there is nothing to save.
 
 Uitleg (`ui/annotationEditor.ts`): "Uitleg toevoegen", then a click on the building places a point
 there, 0.08 off the surface on the side facing the camera, stored in the clicked part's own space like
@@ -112,16 +120,20 @@ above it. Also a list with "Weghalen" and a search by name. Written to `excavati
 Zekerheid (`ui/loisEditor.ts`): pick a class or the eraser, then Heel deel (puts the part in that class's
 list and wipes its face painting), Penseel (a stroke that starts on the building paints instead of
 turning the view, caught in the capture phase before OrbitControls), or Vlak (floods faces bending less
-than 15 degrees). The timeline page switches the LOIS colours off, since its green and red tints would
+than 15 degrees). The page lists the classes with their colours, so the LOIS legend in the corner is
+away while it is open (`App.colouringLois`), and every class is shown again on opening it, since a class
+hidden in the legend could not be got back from there. The timeline page switches the LOIS colours off, since its green and red tints would
 clash with them.
 
-Tijdlijn: Pick a period (list or time bar), edit its year, year text,
-name, description and simple-timeline tick, and assign parts by clicking them with "Aanklikken:
+Tijdlijn: Pick a period (arrows either side of its name, the folded list of all periods, or the time
+bar), edit its name, year, year text, description and simple-timeline tick (folded, with deleting the
+period), and assign parts by clicking them with "Aanklikken:
 gebouwd" or "afgebroken", or by name search. Parts not there at that period show see-through and can
 still be clicked; built ones are green, removed ones red. Adding a part to a period's built list moves it
 out of other periods' built lists unless the part is also removed somewhere (a part taken down and put
 back legitimately has several). "Opslaan" writes to browser storage,
 "Downloaden als GLB" hands the file to Downloads, "Downloaden als OBJ" a copy with only shape and colours.
+The built and removed lists, the search and the timeline settings are folds.
 
 ## Not ported yet
 

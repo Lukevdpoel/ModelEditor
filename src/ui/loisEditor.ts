@@ -68,14 +68,14 @@ export class LoisEditor {
   build(): HTMLElement {
     const lois = this.app.lois;
     const section = h('div', {});
-    section.append(h('p', { class: 'hint' }, T.loisChoose));
+    section.append(h('h3', { class: 'first' }, T.loisStepClass));
 
     const classes = h('div', { class: 'class-list' });
     for (let c = 1; c <= CLASS_COUNT; c++) classes.append(this.classButton(c, lois.colour(c), T.loisClass[c]));
     classes.append(this.classButton(0, null, T.loisEraser));
     section.append(classes);
 
-    section.append(h('h4', {}, T.loisToolHeader));
+    section.append(h('h3', {}, T.loisStepTool));
     const tools = h('div', { class: 'grid3' });
     for (const [tool, label] of [['part', T.loisToolPart], ['brush', T.loisToolBrush], ['flat', T.loisToolFlat]] as const) {
       tools.append(

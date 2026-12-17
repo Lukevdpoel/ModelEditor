@@ -24,6 +24,17 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = 
   return el;
 }
 
+// Whether each fold was left open or shut, by key, so a panel built anew keeps them as they were.
+const folds = new Map<string, boolean>();
+
+// A heading that opens and shuts what is below it, for the parts of a panel that are not always needed.
+export function fold(key: string, summary: Child | Child[], open: boolean, ...children: (Child | Child[])[]): HTMLDetailsElement {
+  const details = h('details', { class: 'fold' }, h('summary', {}, summary), h('div', { class: 'fold-body' }, ...children));
+  details.open = folds.get(key) ?? open;
+  details.addEventListener('toggle', () => folds.set(key, details.open));
+  return details;
+}
+
 export function icon(svg: string): HTMLElement {
   const span = h('span', { class: 'icon' });
   span.innerHTML = svg;

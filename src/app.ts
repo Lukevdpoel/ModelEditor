@@ -47,6 +47,9 @@ export class App {
   // nothing is selected any more, which brings the whole building back.
   onlySelected = false;
   unsaved = false;
+  // While the edit panel's Zekerheid page is open. It lists the classes and colours itself, so the LOIS
+  // legend in the corner stays away.
+  colouringLois = false;
 
   // Set by the timeline editor while it previews a period; tints by what happens in it.
   editorTints = new Map<Part, Vector4>();

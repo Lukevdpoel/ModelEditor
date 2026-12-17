@@ -3,7 +3,7 @@ import type { App } from '../app';
 import type { Part } from '../model/building';
 import { makePicture, SURFACE_OFFSET, type Annotation } from '../annotations/annotationData';
 import { sortAnnotations } from '../annotations/annotations';
-import { h } from './dom';
+import { fold, h } from './dom';
 import { T, fmt } from './text';
 
 // The Uitleg page of the edit panel, the counterpart of the annotation half of EditController. Add a
@@ -13,6 +13,8 @@ import { T, fmt } from './text';
 export interface AnnotationEditorHooks {
   active(): boolean;
   remember(): void;
+  // While typing, so the panel can say there is unsaved work without being made anew.
+  typed(): void;
   edited(): void;
 }
 
@@ -118,6 +120,7 @@ export class AnnotationEditor {
 
   private editor(annotation: Annotation): HTMLElement {
     const box = h('div', {});
+    box.append(h('button', { class: 'quiet wide back', onclick: () => this.endEdit() }, T.editBack));
     const title = h('input', { type: 'text', value: annotation.name, placeholder: T.editTitlePlaceholder }) as HTMLInputElement;
     this.typed(title, (value) => (annotation.name = value));
     box.append(h('label', { class: 'field' }, h('span', { class: 'field-label' }, T.editTitle), title));
@@ -171,7 +174,7 @@ export class AnnotationEditor {
       },
     }, T.editAddPage));
 
-    box.append(this.settings(annotation));
+    box.append(fold('annotation-settings', T.editMoreHeader, false, this.settings(annotation)));
 
     if (!this.confirmDelete) {
       box.append(
@@ -207,6 +210,7 @@ export class AnnotationEditor {
       }
       set(input.value);
       this.app.annotationsEdited();
+      this.hooks.typed();
     });
     input.addEventListener('blur', () => (this.typing = false));
   }
@@ -247,7 +251,7 @@ export class AnnotationEditor {
   // Which part lights up when the point opens (the part it sits on unless another is chosen), and
   // whether the dot hides while the building stands in front of it.
   private settings(annotation: Annotation): HTMLElement {
-    const box = h('div', { class: 'ann-edit-page' }, h('h4', {}, T.editHighlightHeader));
+    const box = h('div', {}, h('h4', {}, T.editHighlightHeader));
     const part = this.app.annotations.highlightPart(annotation);
     box.append(h('p', { class: 'hint strong' }, part ? part.name : T.editHighlightNone));
     const choose = h('button', {

@@ -6,7 +6,8 @@ import { T } from './text';
 
 // The LOIS legend in the bottom right, above the time bar. Folded it is one round switch that turns the
 // LOIS colours on. While they show, a row per class unfolds above it, each with its colour and a
-// checkbox that hides or shows that class. Switching the colours off shows every class again.
+// checkbox that hides or shows that class. Switching the colours off shows every class again. Away while
+// the edit panel's Zekerheid page is open, which shows the classes itself.
 
 export class Legend {
   readonly el = h('div', { class: 'lois-legend' });
@@ -35,7 +36,7 @@ export class Legend {
 
   private update() {
     const lois = this.app.lois;
-    this.el.style.display = lois.has ? '' : 'none';
+    this.el.style.display = lois.has && !this.app.colouringLois ? '' : 'none';
     const on = lois.showing;
     this.button.classList.toggle('on', on);
     this.rows.style.display = on ? '' : 'none';

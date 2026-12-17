@@ -1,7 +1,7 @@
 import { Box3, Vector4 } from 'three';
 import type { App } from '../app';
 import type { Part } from '../model/building';
-import { h } from './dom';
+import { fold, h } from './dom';
 import { T, fmt } from './text';
 
 // The Opgravingen page of the edit panel. In the Unity app excavation finds are a list filled in the
@@ -88,7 +88,7 @@ export class ExcavationEditor {
     }
 
     const listed = [...building.data.excavations].sort((a, b) => this.nodeName(a).localeCompare(this.nodeName(b), 'nl'));
-    const box = h('div', { class: 'node-list excavation' }, h('h4', {}, fmt(T.excavationList, listed.length)));
+    const box = h('div', { class: 'node-list' });
     if (listed.length === 0) box.append(h('p', { class: 'hint' }, T.emptyList));
     for (const node of listed) {
       box.append(
@@ -98,13 +98,16 @@ export class ExcavationEditor {
         ),
       );
     }
-    section.append(box, this.findSection());
+    section.append(
+      fold('excavation-list', [h('span', { class: 'swatch excavation' }), fmt(T.excavationList, listed.length)], true, box),
+      fold('excavation-find', T.findHeader, false, this.findSection()),
+    );
     return section;
   }
 
   private findSection(): HTMLElement {
     const building = this.app.building!;
-    const box = h('div', { class: 'find' }, h('h4', {}, T.findHeader));
+    const box = h('div', { class: 'find' });
     const input = h('input', { type: 'text', value: this.search, placeholder: T.findPlaceholder }) as HTMLInputElement;
     const results = h('div', {});
     const fill = () => {

@@ -55,14 +55,24 @@ export class Menus {
     );
     this.addSwitch(icons.drawing, T.drawingOverlay, () => app.display.drawingOverlay, (on) => app.display.setDrawingOverlay(on));
     this.addSwitch(icons.walk, T.walkSwitch, () => app.walk.active, (on) => (on ? app.walk.enter() : app.walk.leave()));
-    // Only where the browser can reach a headset.
+    // Only where the browser can reach a headset. A phone's browser offers a cardboard style split view
+    // too, which is no use without the box to put the phone in, so a phone gets the window instead.
     this.addSwitch(
       icons.vr,
       T.vrSwitch,
       () => app.vr.active || app.vr.starting,
       (on) => void (on ? app.vr.start() : app.vr.stop()),
       () => true,
-      () => app.vr.supported,
+      () => app.vr.supported && !handheld,
+    );
+    // Only on a phone whose browser can track it (Chrome on Android, with ARCore).
+    this.addSwitch(
+      icons.phoneWindow,
+      T.phoneWindowSwitch,
+      () => app.phoneWindow.active || app.phoneWindow.starting,
+      (on) => void (on ? app.phoneWindow.start() : app.phoneWindow.stop()),
+      () => true,
+      () => app.phoneWindow.supported,
     );
     // Editing needs typing and the file window, so a phone browser only views, as the phone app does.
     if (!handheld) {

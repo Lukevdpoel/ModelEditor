@@ -84,6 +84,7 @@ export const T = {
   drawingOverlay: 'Laat lijntekening zien',
   walkSwitch: 'Rondlopen in het gebouw',
   vrSwitch: 'Bekijken met een VR-bril',
+  phoneWindowSwitch: 'Rondlopen met de telefoon in je hand',
   onlySelected: 'Laat alleen geselecteerd deel zien',
   onlySelectedFirst: 'Klik eerst op een deel van het gebouw',
   advancedTimeline: 'Geavanceerde tijdlijn',

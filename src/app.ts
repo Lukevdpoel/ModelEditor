@@ -1,6 +1,7 @@
 import { Box3, Raycaster, Vector2, Vector4, type Intersection, type Mesh } from 'three';
 import { Walk } from './walk/walk';
 import { Vr } from './walk/vr';
+import { PhoneWindow } from './walk/phoneWindow';
 import { loadBuilding, type Building, type Part } from './model/building';
 import { Viewer } from './render/viewer';
 import { SelectionOutline } from './render/outline';
@@ -43,6 +44,7 @@ export class App {
   readonly quality: Quality;
   readonly walk: Walk;
   readonly vr: Vr;
+  readonly phoneWindow: PhoneWindow;
   building: Building | null = null;
   // What framing, shadows, cuts and walking go by: the parts that ever show.
   readonly bounds = new Box3();
@@ -122,6 +124,7 @@ export class App {
     this.viewer.addTicker((dt) => this.timeline.update(dt));
     this.walk = new Walk(this);
     this.vr = new Vr(this);
+    this.phoneWindow = new PhoneWindow(this);
     this.listenForClicks(container);
 
     window.addEventListener('beforeunload', (event) => {
@@ -154,6 +157,7 @@ export class App {
   async open(file: StoredFile) {
     const building = await loadBuilding(file);
     await this.vr.stop();
+    await this.phoneWindow.stop();
     this.walk.leave();
     if (this.building) this.building.root.removeFromParent();
 

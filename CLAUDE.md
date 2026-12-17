@@ -159,12 +159,29 @@ Added December 2026, in the web app and the Unity app alike (`WalkController`, `
   that level stands in, and a grey ground plane is shown only while walking. The start is 15 m in front of
   the building's front, looking at it. "Naar binnen" goes to the roofed spot nearest the centre, where a
   column either has a floor at ground level or its lowest surface is high overhead (the nave has no floor).
-- **VR** (`walk/vr.ts`, the goggles switch, shown only when `navigator.xr` offers immersive-vr) is
+- **VR** (`walk/vr.ts`, the goggles switch, shown only when `navigator.xr` offers immersive-vr and not on a phone) is
   WebXR through `renderer.xr`, which is why the viewer's loop runs on `renderer.setAnimationLoop`. The
   headset sits in a rig at the walk's feet (local-floor, else local lifted by the eye height). Left stick
   walks (with the same collision), right stick turns in 30 degree steps, pushing it down aims a parabola to
   jump to, the trigger picks a part, B or Y goes back to the start. The page shows plain view meanwhile.
   Not tried on a headset yet: test with a headset or Meta's Immersive Web Emulator.
+- **Bigger steps on a phone.** `STRIDE` in `walk/walk.ts` is 4 on a handheld and 1 elsewhere: the Beeld buttons, the
+  keys and the phone window all go that many times as far, since the church is large and walking it at true
+  speed by touch takes minutes. Eye height and walls stay true to size.
+- **The phone as a window** (`walk/phoneWindow.ts`, a phone icon, "Rondlopen met de telefoon in je hand").
+  On a handheld it takes the goggles switch's place: Chrome on Android offers `immersive-vr` as a cardboard
+  split view, which is no use without the box, so the VR switch shows only on a computer or headset. Shown only
+  when `navigator.xr` offers `immersive-ar` (Chrome on Android with ARCore). Hold the phone up and walk around
+  the room, and the view walks through the building: each real step goes `STRIDE` times as far, through the
+  walk's walls and floors, while turning, tilting and raising the phone stay one to one. The phone moves the
+  camera in a rig as the headset does; each frame the rig adds the rest of the stride, or takes the step back
+  where a wall is. Jumps over 0.5 m in a frame (tracking finding its place again) are ignored. The camera
+  picture never shows: the scene's background is the page's sky colour while the session runs. The page's
+  overlay stays on screen through `dom-overlay`, so the menus, time bar and switch keep working, and
+  `beforexrselect` keeps their taps from reaching the view. A finger dragged sideways over the view turns it
+  without turning yourself (the view follows the finger), for when the room ends, and a short tap picks a part.
+  The Beeld turn buttons turn, zoom steps along the phone's heading, reset goes to the walk's start. Not tried
+  on a phone yet.
 
 ## Not ported yet
 

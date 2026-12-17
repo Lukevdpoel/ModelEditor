@@ -1,9 +1,11 @@
 import { MathUtils, Mesh, MeshStandardMaterial, PlaneGeometry, Raycaster, Vector3 } from 'three';
 import type { App } from '../app';
 import { ensureHitTest } from '../geometry/raycastIndex';
+import { handheld } from '../device';
 
 // Walking through the building at eye height, standing on whatever is drawn below and stopped by walls,
-// so stairs and floors carry you and doorways lead in. The same rules carry a VR headset (vr.ts).
+// so stairs and floors carry you and doorways lead in. The same rules carry a VR headset (vr.ts) and the
+// phone held up as a window (phoneWindow.ts).
 //
 // Mouse: drag to look around, as in a street view: the view follows the hand. The held buttons in the
 // Beeld menu move and turn, the wheel steps forward and back. Keyboard extras, as in a game: W A S D or the
@@ -16,6 +18,9 @@ export const EYE_HEIGHT = 1.5;
 const RADIUS = 0.3;
 export const STEP_HEIGHT = 0.45;
 export const WALK_SPEED = 1.4;
+// On a phone every step covers this many times its real length, so the building can be crossed by touch
+// without walking for minutes. Eye height and the walls stay true to size.
+export const STRIDE = handheld ? 4 : 1;
 const FAST = 2.5;
 const GRAVITY = 9.81;
 // Degrees a second for the turn buttons and keys.
@@ -110,6 +115,7 @@ export class Walk {
   leave() {
     if (!this.active) return;
     if (this.app.vr.active) void this.app.vr.stop();
+    if (this.app.phoneWindow.active) void this.app.phoneWindow.stop();
     this.active = false;
     this.ground.visible = false;
     this.keys.clear();
@@ -157,19 +163,29 @@ export class Walk {
     this.eye = this.feet.y + EYE_HEIGHT;
     this.unsettled = true;
     this.place();
+    this.app.phoneWindow.moveTo(this.feet, this.yaw);
   }
 
-  // Turns the view by degrees, for the Beeld buttons while walking.
+  // Turns the view by degrees, for the Beeld buttons while walking. The phone window only turns, since
+  // the phone itself tilts.
   turn(yawDegrees: number, pitchDegrees: number) {
+    if (this.app.phoneWindow.active) {
+      this.app.phoneWindow.turn(yawDegrees);
+      return;
+    }
     this.yaw += MathUtils.degToRad(yawDegrees);
     this.pitch = MathUtils.clamp(this.pitch + MathUtils.degToRad(pitchDegrees), -MAX_PITCH, MAX_PITCH);
     this.place();
   }
 
-  // Walks a distance straight ahead, or back for a negative one.
+  // Walks a distance straight ahead, or back for a negative one, lengthened by the stride.
   step(distance: number) {
     this.meshes = null;
-    this.moveBy(this.forward().multiplyScalar(distance));
+    if (this.app.phoneWindow.active) {
+      this.app.phoneWindow.step(distance * STRIDE);
+      return;
+    }
+    this.moveBy(this.forward().multiplyScalar(distance * STRIDE));
     this.unsettled = true;
     this.place();
   }
@@ -197,7 +213,7 @@ export class Walk {
     // Parts come and go with the time and the filters, so the list is made anew each frame, also for
     // the headset, which uses the walk's rules.
     this.meshes = null;
-    if (!this.active || this.app.vr.active) return false;
+    if (!this.active || this.app.vr.active || this.app.phoneWindow.active) return false;
     let changed = false;
 
     let forward = this.held.forward;
@@ -217,7 +233,7 @@ export class Walk {
       const ahead = this.forward();
       const right = new Vector3(-ahead.z, 0, ahead.x);
       const direction = ahead.multiplyScalar(Math.sign(forward)).addScaledVector(right, Math.sign(side)).normalize();
-      this.moveBy(direction.multiplyScalar(WALK_SPEED * (this.fast ? FAST : 1) * dt));
+      this.moveBy(direction.multiplyScalar(WALK_SPEED * (this.fast ? FAST : 1) * STRIDE * dt));
       this.unsettled = true;
       changed = true;
     }

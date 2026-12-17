@@ -16,5 +16,6 @@ export const icons = {
   annotation: svg('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><path d="M12 7.2v3.6M12 13.4v.1" stroke-width="2.2"/>'),
   walk: svg('<circle cx="13.5" cy="4.5" r="2"/><path d="M12.8 8.6l-1.6 6.2 3 2.6.8 4.6M11.2 14.8L8.6 21M12.8 8.6l2.6 2.9 3.2.8M12.8 8.6l-3.4 1.7-1.3 3"/>'),
   vr: svg('<path d="M2.5 8h19v8.5h-6.2l-2-2.6h-2.6l-2 2.6H2.5z"/><path d="M5.5 8l1.5-2.5h10L18.5 8"/>'),
+  phoneWindow: svg('<rect x="6.5" y="2.5" width="11" height="19" rx="2"/><path d="M9 13l3-3 3 3M10 13v3.5h4V13"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
 };

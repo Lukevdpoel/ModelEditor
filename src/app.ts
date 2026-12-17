@@ -1,4 +1,6 @@
 import { Box3, Raycaster, Vector2, Vector4, type Intersection, type Mesh } from 'three';
+import { Walk } from './walk/walk';
+import { Vr } from './walk/vr';
 import { loadBuilding, type Building, type Part } from './model/building';
 import { Viewer } from './render/viewer';
 import { SelectionOutline } from './render/outline';
@@ -39,7 +41,11 @@ export class App {
   readonly annotations: Annotations;
   readonly pictures: Pictures;
   readonly quality: Quality;
+  readonly walk: Walk;
+  readonly vr: Vr;
   building: Building | null = null;
+  // What framing, shadows, cuts and walking go by: the parts that ever show.
+  readonly bounds = new Box3();
   selected: Part | null = null;
   // Full colour, the white model or the see-through model. Lasts over a model switch.
   appearance: Appearance = 'colour';
@@ -114,6 +120,8 @@ export class App {
     this.pictures = new Pictures(this);
     this.quality = new Quality(this.viewer);
     this.viewer.addTicker((dt) => this.timeline.update(dt));
+    this.walk = new Walk(this);
+    this.vr = new Vr(this);
     this.listenForClicks(container);
 
     window.addEventListener('beforeunload', (event) => {
@@ -145,6 +153,8 @@ export class App {
 
   async open(file: StoredFile) {
     const building = await loadBuilding(file);
+    await this.vr.stop();
+    this.walk.leave();
     if (this.building) this.building.root.removeFromParent();
 
     this.building = building;
@@ -171,6 +181,7 @@ export class App {
       if (!this.timeline.isNeverShown(part)) bounds.union(part.bounds);
     }
     if (bounds.isEmpty()) bounds.copy(building.bounds);
+    this.bounds.copy(bounds);
     this.viewer.setBounds(bounds);
     this.sections.clearAll();
     void this.sections.prepare(building, bounds);
@@ -188,6 +199,7 @@ export class App {
   // A straight view of one side of the building, or null for the normal view. Sides follow the
   // building's front, like the cuts.
   showSide(side: string | null) {
+    this.walk.leave();
     if (!side) {
       this.viewer.leaveStraight();
       return;
@@ -200,6 +212,12 @@ export class App {
       if (this.display.isShown(part)) shown.union(part.bounds);
     }
     this.viewer.showStraight(side, back, shown);
+  }
+
+  // "Terug naar beginstand": the start of the walk while walking, else the three-quarter view.
+  goHome() {
+    if (this.walk.active) this.walk.toStart();
+    else this.viewer.goHome();
   }
 
   setAppearance(appearance: Appearance) {
@@ -323,22 +341,43 @@ export class App {
   // The nearest part under a point of the window that is really drawn there: not cut away, not hidden,
   // not of a LOIS class the filter leaves out.
   pickAt(clientX: number, clientY: number): { part: Part; hit: Intersection } | null {
-    const building = this.building;
-    if (!building) return null;
+    if (!this.building) return null;
     const rect = this.viewer.renderer.domElement.getBoundingClientRect();
     const ndc = new Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.viewer.camera);
+    this.raycaster.far = Infinity;
     const meshes: Mesh[] = [];
-    for (const part of building.parts) {
+    for (const part of this.building.parts) {
       if (!this.display.isPickable(part) || !part.object.visible) continue;
       for (const pm of part.meshes) meshes.push(pm.mesh);
     }
+    return this.firstHit(this.raycaster, meshes);
+  }
+
+  // The meshes of every part drawn solid right now, for walking into and standing on.
+  solidMeshes(): Mesh[] {
+    const meshes: Mesh[] = [];
+    for (const part of this.building?.parts ?? []) {
+      if (!this.display.isShown(part) || !part.object.visible) continue;
+      for (const pm of part.meshes) meshes.push(pm.mesh);
+    }
+    return meshes;
+  }
+
+  // The nearest hit along a ray that lands on something really drawn there: not cut away and not of a
+  // LOIS class the filter leaves out. With nothing cut and no class hidden the first hit of each mesh
+  // is enough, which the bounds trees find much faster.
+  firstHit(raycaster: Raycaster, meshes: Mesh[]): { part: Part; hit: Intersection } | null {
+    const building = this.building;
+    if (!building || meshes.length === 0) return null;
     ensureHitTest(meshes);
-    const hits = this.raycaster.intersectObjects(meshes, false);
+    const simple = !this.sections.anyCut && !this.lois.anyHidden;
+    raycaster.firstHitOnly = simple;
+    const hits = raycaster.intersectObjects(meshes, false);
     for (const hit of hits) {
-      if (this.sections.isClipped(hit.point)) continue;
+      if (!simple && this.sections.isClipped(hit.point)) continue;
       const part = building.partOf(hit.object);
-      if (!part || this.lois.hidesHit(part, hit.object as Mesh, hit.faceIndex ?? undefined)) continue;
+      if (!part || (!simple && this.lois.hidesHit(part, hit.object as Mesh, hit.faceIndex ?? undefined))) continue;
       return { part, hit };
     }
     return null;

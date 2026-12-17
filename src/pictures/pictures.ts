@@ -98,6 +98,8 @@ export class Pictures {
   // along, and the starting view comes back at the end, also when stopped part way.
   async saveTurntable() {
     if (this.busy) return;
+    // A turntable turns around the building, so it ends a walk first.
+    this.app.walk.leave();
     const viewer = this.app.viewer;
     const camera = viewer.camera;
     const target = viewer.controls.target.clone();

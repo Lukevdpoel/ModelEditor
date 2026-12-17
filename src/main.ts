@@ -6,6 +6,7 @@ import { Menus } from './ui/menus';
 import { TimeBar } from './ui/timeBar';
 import { Legend } from './ui/legend';
 import { AnnotationLayer } from './ui/annotationLayer';
+import { WalkPad } from './ui/walkPad';
 import { h } from './ui/dom';
 import { T, fmt } from './ui/text';
 
@@ -33,6 +34,7 @@ const menus = new Menus(app, overlay, (on) => edit.show(on));
 const timeBar = new TimeBar(app, overlay, () => layout());
 const edit = new EditPanel(app, overlay, () => layout());
 const legend = new Legend(app, overlay);
+new WalkPad(app, overlay);
 new AnnotationLayer(app, overlay, () => {
   const margin = 18 * Math.max(0.8, window.innerHeight / 1080);
   const legendBox = legend.el.offsetParent ? legend.el.getBoundingClientRect() : null;

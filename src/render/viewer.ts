@@ -1,5 +1,6 @@
 import {
   Box3,
+  type Camera,
   DirectionalLight,
   HemisphereLight,
   MathUtils,
@@ -36,6 +37,11 @@ export type Ticker = (dt: number) => boolean;
 // How far, in pixels at 1080 high, a drag in a straight view must go before it turns the building and
 // the view goes back to normal. Keeps a click on a part from leaving the straight view.
 const STRAIGHT_LEAVE_DRAG = 10;
+
+// The sky's fill light, a little stronger while walking, since inside the building the roof shadows
+// everything the sun would light.
+const SKY_LIGHT = 0.85;
+const SKY_LIGHT_WALKING = 1.3;
 
 // Fly speed per second as a share of the building's size, Shift's multiplier, and degrees turned per
 // pixel the mouse moves, as OrbitCamera's flySpeed, flyFastMultiplier and flyLookSensitivity.
@@ -98,7 +104,7 @@ export class Viewer {
   private glide: { target: Vector3; distance: number; dir: Vector3 } | null = null;
   readonly controls: OrbitControls;
   private readonly sun = new DirectionalLight(0xfff6e8, 3.4);
-  private readonly sky = new HemisphereLight(0xdde6f0, 0x6f685c, 0.85);
+  private readonly sky = new HemisphereLight(0xdde6f0, 0x6f685c, SKY_LIGHT);
   private readonly tickers: Ticker[] = [];
   // Called after every drawn frame, for overlays that follow points in the view.
   readonly afterRender = new Set<() => void>();
@@ -115,6 +121,13 @@ export class Viewer {
   private insets: Insets = { left: 0, right: 0, top: 0, bottom: 0 };
   private bounds = new Box3(new Vector3(-1, -1, -1), new Vector3(1, 1, 1));
   private home: { position: Vector3; target: Vector3 } | null = null;
+  // While walking: the controls are off, the walk moves the camera, and framing a part leaves the view
+  // where it is. The sun keeps the direction it had when the walk began, so shadows do not swing
+  // around with every turn of the head.
+  walking = false;
+  private sunView: Vector3 | null = null;
+  // The camera a VR headset draws through while it is presenting, set by the VR session.
+  xrCamera: Camera | null = null;
 
   constructor(private readonly container: HTMLElement) {
     this.renderer = new WebGLRenderer({ antialias: true, alpha: true, stencil: true, preserveDrawingBuffer: false });
@@ -147,7 +160,9 @@ export class Viewer {
 
     new ResizeObserver(() => this.resize()).observe(container);
     this.resize();
-    requestAnimationFrame((t) => this.loop(t));
+    // The renderer's own loop, since a VR headset only gives frames through it. Without a headset it
+    // runs on the window's animation frames as before.
+    this.renderer.setAnimationLoop((t) => this.loop(t));
   }
 
   get camera(): PerspectiveCamera | OrthographicCamera {
@@ -288,6 +303,7 @@ export class Viewer {
 
     const position = centre.clone().addScaledVector(dir, this.fitBox(this.bounds, centre, dir));
     this.home = { position: position.clone(), target: centre.clone() };
+    if (this.walking) return;
     this.perspective.position.copy(position);
     this.controls.target.copy(centre);
     this.controls.update();
@@ -309,6 +325,7 @@ export class Viewer {
   // direction it looks from. Any drag, wheel turn or button that moves the view takes over at once.
   frame(box: Box3) {
     this.glide = null;
+    if (this.walking) return;
     const centre = box.getCenter(new Vector3());
     if (this.straight) {
       const back = this.orthographic.position.clone().sub(this.controls.target).normalize();
@@ -332,7 +349,7 @@ export class Viewer {
     this.addTicker((dt) => {
       const glide = this.glide;
       if (!glide) return false;
-      if (this.straight || this.flying) {
+      if (this.straight || this.flying || this.walking) {
         this.glide = null;
         return false;
       }
@@ -563,7 +580,7 @@ export class Viewer {
   // From here on the press looks around instead of moving the view. The controls let go of the drag they
   // started, and come back when the button is released.
   private startFlying() {
-    if (this.flying) return;
+    if (this.flying || this.walking) return;
     this.flying = true;
     if (this.straight) this.leaveStraight();
     this.controls.enabled = false;
@@ -636,7 +653,25 @@ export class Viewer {
     this.orthographic.updateProjectionMatrix();
   }
 
+  // Starts or ends walking. The sun keeps its direction while walking.
+  setWalking(on: boolean) {
+    if (this.walking === on) return;
+    this.walking = on;
+    this.glide = null;
+    if (on) {
+      this.leaveStraight();
+      this.sunView = this.perspective.position.clone().sub(this.controls.target);
+    } else {
+      this.sunView = null;
+    }
+    this.controls.enabled = !on;
+    this.sky.intensity = on ? SKY_LIGHT_WALKING : SKY_LIGHT;
+    this.invalidate();
+  }
+
   private resize() {
+    // A headset sets the drawing size itself while it presents.
+    if (this.renderer.xr.isPresenting) return;
     const width = this.container.clientWidth || 1;
     const height = this.container.clientHeight || 1;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -668,7 +703,7 @@ export class Viewer {
   private placeSun() {
     const centre = this.bounds.getCenter(new Vector3());
     const radius = this.bounds.getSize(new Vector3()).length() / 2;
-    const view = new Spherical().setFromVector3(this.camera.position.clone().sub(this.controls.target));
+    const view = new Spherical().setFromVector3(this.sunView ?? this.camera.position.clone().sub(this.controls.target));
     const azimuth = view.theta - MathUtils.degToRad(35);
     const elevation = MathUtils.clamp(Math.PI / 2 - view.phi + MathUtils.degToRad(25), MathUtils.degToRad(30), MathUtils.degToRad(65));
     const dir = new Vector3(
@@ -685,16 +720,24 @@ export class Viewer {
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
 
-    let active = this.controls.update();
+    // While walking the controls would turn the camera back toward their own idea of the view.
+    let active = this.walking ? false : this.controls.update();
     for (const tick of this.tickers) active = tick(dt) || active;
 
-    const rendering = active || this.dirty;
+    // A headset needs a new picture every frame, since the head never holds still. The outline and the
+    // page's overlays belong to the window, so they stay out of the headset.
+    const xr = this.renderer.xr.isPresenting && this.xrCamera !== null;
+    const rendering = active || this.dirty || xr;
     if (rendering) {
       this.dirty = false;
       this.placeSun();
-      this.renderer.render(this.scene, this.camera);
-      for (const overlay of this.overlays) overlay(this.renderer, this.scene, this.camera);
-      for (const listener of this.afterRender) listener();
+      if (xr) {
+        this.renderer.render(this.scene, this.xrCamera!);
+      } else {
+        this.renderer.render(this.scene, this.camera);
+        for (const overlay of this.overlays) overlay(this.renderer, this.scene, this.camera);
+        for (const listener of this.afterRender) listener();
+      }
     }
     const gap = now - this.lastFrameAt;
     if (gap < RUN_GAP_MS && rendering === this.renderedLast) {
@@ -702,6 +745,5 @@ export class Viewer {
     }
     this.lastFrameAt = now;
     this.renderedLast = rendering;
-    requestAnimationFrame((t) => this.loop(t));
   }
 }

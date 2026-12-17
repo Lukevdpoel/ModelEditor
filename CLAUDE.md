@@ -135,6 +135,36 @@ back legitimately has several). "Opslaan" writes to browser storage,
 "Downloaden als GLB" hands the file to Downloads, "Downloaden als OBJ" a copy with only shape and colours.
 The built and removed lists, the search and the timeline settings are folds.
 
+## Walking and VR
+
+Added December 2026, in the web app and the Unity app alike (`WalkController`, `VrController`).
+
+- **Walking** (`walk/walk.ts`, the walking figure switch in the top right, after the line drawing one).
+  The view becomes a person's eye at 1.65 m, field of view 65, the orbit controls off and the sun frozen
+  where it was (`Viewer.setWalking`, which also brightens the sky fill to 1.3 so interiors are not black).
+  Game style on a keyboard (W S or arrows walk, A D step sideways, Q E or left and right arrows turn, Shift
+  faster, never while typing in a field), drag to look (grab style: dragging left turns right), the wheel
+  steps. For the mouse-only user the walk pad (`ui/walkPad.ts`, bottom centre while walking) holds every
+  move as a button held down, plus "Naar binnen", "Terug naar het begin", "Stoppen met rondlopen" and
+  "Door muren heen lopen". The Beeld menu's turn, tilt and zoom buttons turn, look and walk while walking,
+  and its reset goes back to the start (`App.goHome`). A straight view, a turntable and opening another
+  model end the walk.
+- **Collision** is rays against the visible building (`App.firstHit` over `App.solidMeshes`, so cut and
+  LOIS-hidden faces let you through): three heights for walls with a slide along the wall, eight directions
+  to push out, a ray down for the floor, steps up to 0.45 m, gravity below that. Clicking still picks.
+- **Ground level** is estimated, since a model's lowest point is usually its foundations: per column of a
+  16 by 16 grid the lowest level surface with 2 m of headroom, the most common of those heights in 0.1 m
+  buckets. Normals are not trusted (the church's floors face down). Where nothing lies below, a plane at
+  that level stands in, and a grey ground plane is shown only while walking. The start is 15 m in front of
+  the building's front, looking at it. "Naar binnen" goes to the roofed spot nearest the centre, where a
+  column either has a floor at ground level or its lowest surface is high overhead (the nave has no floor).
+- **VR** (`walk/vr.ts`, the goggles switch, shown only when `navigator.xr` offers immersive-vr) is
+  WebXR through `renderer.xr`, which is why the viewer's loop runs on `renderer.setAnimationLoop`. The
+  headset sits in a rig at the walk's feet (local-floor, else local lifted by the eye height). Left stick
+  walks (with the same collision), right stick turns in 30 degree steps, pushing it down aims a parabola to
+  jump to, the trigger picks a part, B or Y goes back to the start. The page shows plain view meanwhile.
+  Not tried on a headset yet: test with a headset or Meta's Immersive Web Emulator.
+
 ## Not ported yet
 
 Several buildings side by side: the browser keeps one saved project, so "Model openen" replaces the

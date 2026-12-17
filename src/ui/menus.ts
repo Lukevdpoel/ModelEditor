@@ -54,6 +54,16 @@ export class Menus {
       () => app.selected !== null,
     );
     this.addSwitch(icons.drawing, T.drawingOverlay, () => app.display.drawingOverlay, (on) => app.display.setDrawingOverlay(on));
+    this.addSwitch(icons.walk, T.walkSwitch, () => app.walk.active, (on) => (on ? app.walk.enter() : app.walk.leave()));
+    // Only where the browser can reach a headset.
+    this.addSwitch(
+      icons.vr,
+      T.vrSwitch,
+      () => app.vr.active || app.vr.starting,
+      (on) => void (on ? app.vr.start() : app.vr.stop()),
+      () => true,
+      () => app.vr.supported,
+    );
     // Editing needs typing and the file window, so a phone browser only views, as the phone app does.
     if (!handheld) {
       this.addSwitch(icons.edit, T.editTab, () => this.editing, (on) => {
@@ -131,12 +141,14 @@ export class Menus {
     get: () => boolean,
     set: (on: boolean) => void,
     usable: () => boolean = () => true,
+    visible: () => boolean = () => true,
   ) {
     const label = typeof name === 'string' ? () => name : name;
     const button = h('button', { class: 'round', 'aria-label': label(), onclick: () => usable() && set(!get()) }, icon(svg));
     attachTip(button, label);
     this.switches.append(button);
     const update = () => {
+      button.style.display = visible() ? '' : 'none';
       button.classList.toggle('on', get());
       button.classList.toggle('unusable', !usable());
       button.setAttribute('aria-disabled', String(!usable()));
@@ -174,7 +186,7 @@ export class Menus {
     );
     card.append(
       grid,
-      h('button', { class: 'big wide', onclick: () => viewer.goHome() }, T.resetView),
+      h('button', { class: 'big wide', onclick: () => this.app.goHome() }, T.resetView),
       h('h3', {}, T.sideHeader),
     );
     // Pressing the side already shown fits the whole building again.
@@ -210,6 +222,12 @@ export class Menus {
   private tickHeld(dt: number): boolean {
     if (!this.held) return false;
     const { yaw, pitch, zoom } = this.held;
+    // While walking these turn the head, and zooming walks.
+    if (this.app.walk.active) {
+      if (yaw || pitch) this.app.walk.turn(-yaw * 60 * dt, pitch * 40 * dt);
+      if (zoom) this.app.walk.step(-zoom * 1.4 * dt);
+      return true;
+    }
     if (yaw || pitch) this.app.viewer.turn(yaw * 60 * dt, pitch * 40 * dt);
     if (zoom) this.app.viewer.zoom(Math.pow(1.8, zoom * dt));
     return true;

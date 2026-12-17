@@ -556,22 +556,6 @@ h3.first { margin-top: calc(var(--px) * 8); }
 .period-name { font-weight: 600; line-height: 1.25; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .ann-thumb { max-width: 100%; max-height: calc(var(--px) * 170); object-fit: contain; align-self: flex-start; border-radius: calc(var(--px) * 6); }
 
-/* The walk pad, at the bottom in the middle above the time bar while walking. */
-.walk-pad {
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(var(--timebar, 0px) + var(--px) * 12);
-  width: auto;
-  padding: calc(var(--px) * 14) calc(var(--px) * 18) calc(var(--px) * 4);
-}
-.walk-row { display: flex; flex-wrap: wrap; gap: calc(var(--px) * 18); align-items: flex-start; justify-content: center; }
-.walk-arrows { display: grid; grid-template-columns: repeat(3, calc(var(--px) * 150)); gap: calc(var(--px) * 8); }
-.walk-arrows .big { touch-action: none; white-space: nowrap; }
-.walk-side { display: flex; flex-direction: column; gap: calc(var(--px) * 8); width: calc(var(--px) * 250); }
-.walk-side .check { min-height: calc(var(--px) * 40); font-size: 0.9rem; }
-.walk-pad .hint { max-width: calc(var(--px) * 720); margin: calc(var(--px) * 8) auto; text-align: center; }
-.walk-pad .status { text-align: center; margin: calc(var(--px) * 8) 0 0; }
-
 /* Low windows, a phone held sideways above all: the time bar gives the building more room. */
 @media (max-height: 560px) {
   .timebar { padding-left: calc(var(--px) * 30); padding-right: calc(var(--px) * 30); }

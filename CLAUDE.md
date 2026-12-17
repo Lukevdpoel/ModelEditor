@@ -140,14 +140,15 @@ The built and removed lists, the search and the timeline settings are folds.
 Added December 2026, in the web app and the Unity app alike (`WalkController`, `VrController`).
 
 - **Walking** (`walk/walk.ts`, the walking figure switch in the top right, after the line drawing one).
-  The view becomes a person's eye at 1.65 m, field of view 65, the orbit controls off and the sun frozen
+  The view becomes a person's eye at 1.5 m, field of view 65, the orbit controls off and the sun frozen
   where it was (`Viewer.setWalking`, which also brightens the sky fill to 1.3 so interiors are not black).
   Game style on a keyboard (W S or arrows walk, A D step sideways, Q E or left and right arrows turn, Shift
   faster, never while typing in a field), drag to look (grab style: dragging left turns right), the wheel
-  steps. For the mouse-only user the walk pad (`ui/walkPad.ts`, bottom centre while walking) holds every
-  move as a button held down, plus "Naar binnen", "Terug naar het begin", "Stoppen met rondlopen" and
-  "Door muren heen lopen". The Beeld menu's turn, tilt and zoom buttons turn, look and walk while walking,
-  and its reset goes back to the start (`App.goHome`). A straight view, a turntable and opening another
+  steps. The walking switch in the top right is the only control of its own: on starts the walk, off ends
+  it. There is no walk pad (removed December 2026, the developer found it cluttered). For the mouse-only
+  user the Beeld menu's turn, tilt and zoom buttons turn, look and walk while walking, and its reset goes
+  back to the start (`App.goHome`). "Naar binnen" and "Door muren heen lopen" have no button now
+  (`Walk.goInside` and `throughWalls` remain). A straight view, a turntable and opening another
   model end the walk.
 - **Collision** is rays against the visible building (`App.firstHit` over `App.solidMeshes`, so cut and
   LOIS-hidden faces let you through): three heights for walls with a slide along the wall, eight directions

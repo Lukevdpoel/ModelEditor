@@ -5,13 +5,13 @@ import { ensureHitTest } from '../geometry/raycastIndex';
 // Walking through the building at eye height, standing on whatever is drawn below and stopped by walls,
 // so stairs and floors carry you and doorways lead in. The same rules carry a VR headset (vr.ts).
 //
-// Mouse: drag to look around, as in a street view: the view follows the hand. Held buttons on the walk
-// pad move and turn, the wheel steps forward and back. Keyboard extras, as in a game: W A S D or the
+// Mouse: drag to look around, as in a street view: the view follows the hand. The held buttons in the
+// Beeld menu move and turn, the wheel steps forward and back. Keyboard extras, as in a game: W A S D or the
 // arrows, Q and E turn, Shift goes faster. Touch: one finger looks, the buttons walk.
 //
 // Everything is in metres, the unit of the project files.
 
-export const EYE_HEIGHT = 1.65;
+export const EYE_HEIGHT = 1.5;
 // How close the eyes come to a wall, and the highest step taken without climbing.
 const RADIUS = 0.3;
 export const STEP_HEIGHT = 0.45;
